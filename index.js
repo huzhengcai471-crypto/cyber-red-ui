@@ -108,7 +108,10 @@ function mediaStream(file, start, end) {
 }
 
 const FAST_SAMPLE_MS = 1000;
-const SAMPLE_MS = 8000;
+const SAMPLE_MS = 30000;
+/* readWindowsMetrics() starts a PowerShell helper. It used to run on every
+   1.6s client poll because each /metrics request called scheduleRefresh(). */
+const WINDOWS_METRICS_REFRESH_MS = 6000;
 const WORLD_CACHE_MS = 5 * 60 * 1000;
 
 function clamp(value, min, max) {
@@ -515,6 +518,7 @@ function apply(ctx) {
   let snapshot = initialSnapshot();
   let previousNetwork = null;
   let refreshPromise = null;
+  let lastRefreshStartedAt = 0;
 
   const refresh = async () => {
     const extra = await readWindowsMetrics();
@@ -555,6 +559,9 @@ function apply(ctx) {
 
   const scheduleRefresh = () => {
     if (refreshPromise) return refreshPromise;
+    const now = Date.now();
+    if (now - lastRefreshStartedAt < WINDOWS_METRICS_REFRESH_MS) return Promise.resolve();
+    lastRefreshStartedAt = now;
     refreshPromise = refresh().catch((error) => {
       try { ctx?.logger?.debug?.(`[${NS}] metrics refresh failed: ${error?.message || error}`); } catch {}
     }).finally(() => { refreshPromise = null; });

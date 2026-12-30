@@ -4,36 +4,9 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
 
-    /* ---------------------------------------------------------------- *
-     * Palette: pure black base with crimson neon accents.
-     * Every token carries both modes; light is deliberately dark too,
-     * so the glow reads the same whichever scheme the OS reports.
-     * ---------------------------------------------------------------- */
-    const TOKENS = {
-      /* Only the SURFACE tints are re-pointed. The sidebar reads #0a0a0a while
-         the content layers step up to #151515 / #1b1b1c, and that gap is what
-         gives the left column its own darker plate — the look this theme is
-         expected to have. Everything else (borders, labels, state colours,
-         brand, button fills) stays at DSH's own values, because overriding
-         those globally is what made other plugins' controls unreadable. */
-      '--dsw-alias-bg-base': { light: '#0d0d0d', dark: '#0d0d0d' },
-      '--dsw-alias-bg-layer-1': { light: '#151515', dark: '#151515' },
-      '--dsw-alias-bg-layer-2': { light: '#1c1c1c', dark: '#1c1c1c' },
-      '--dsw-alias-bg-overlay': { light: '#181818', dark: '#181818' },
-      '--dsw-alias-border-l1': { light: '#ffffff0f', dark: '#ffffff0f' },
-      '--dsw-alias-border-l2': { light: '#ffffff1f', dark: '#ffffff1f' },
-      '--dsw-alias-border-l3': { light: '#ffffff29', dark: '#ffffff29' },
-      '--dsw-alias-brand-primary': { light: '#0f1115', dark: '#0f1115' },
-      '--dsw-alias-label-primary': { light: '#ebeef2', dark: '#ebeef2' },
-      '--dsw-alias-label-secondary': { light: '#cfd3d6', dark: '#cfd3d6' },
-      '--dsw-alias-state-error-primary': { light: '#ec1313', dark: '#ec1313' },
-      '--dsw-alias-state-idle-primary': { light: '#545557', dark: '#545557' },
-      '--dsw-alias-state-success-primary': { light: '#39d98a', dark: '#39d98a' },
-      '--dsw-alias-state-warn-primary': { light: '#f59e0b', dark: '#f59e0b' },
-      '--dsw-specific-sidebar-fill': { light: '#0a0a0a', dark: '#0a0a0a' },
-    };
-
-    const THEME_ID = 'cyber-red';
+    /* This theme paints official DSH surfaces directly and registers no DSH
+       design-token table. Global token overrides were what leaked into other
+       plugins' controls; the palette below is private (--cr-*) to this plugin. */
 
     /* The crest is inlined as a data URI so the mark needs no extra asset
        request and survives any origin the page is served from. */
@@ -80,14 +53,24 @@ window.__ModuleLoader__.load({
        border, plus neon treatment for controls the tokens do not reach. */
     const SETTINGS_ROOT_SELECTOR = '[data-shortcut-modal="settings"], [data-cr-settings-surface], ' +
       '[data-slot="settings.section"], [data-cr-settings-self]';
+    /* dshmarket's own page and the overlay portal it appends to body. Neither
+       is part of this theme's surface: no runtime mark, copy rewrite or pixel
+       treatment from this plugin may reach them. */
+    const MARKET_ROOT_SELECTOR = '[data-dsh-market-root]';
+    const MARKET_PORTAL_SELECTOR = '[data-dsh-market-portal]';
+    const MARKET_SURFACE_SELECTOR = MARKET_ROOT_SELECTOR + ', ' + MARKET_PORTAL_SELECTOR;
+    /* DSH wraps every client-plugin contribution in [data-plugin]. Official
+       packages live under @deepseek-ai/; this plugin is dsh-cyber-red-ui. Any
+       other wrapper belongs to a third-party plugin and is off limits. */
+    const CORE_ROOT_SELECTOR = '[data-plugin^="@deepseek-ai/"][data-slot="root"]';
+    const FOREIGN_PLUGIN_SELECTOR = '[data-plugin]:not([data-plugin^="@deepseek-ai/"]):not([data-plugin="dsh-cyber-red-ui"])';
+    const OWN_UI_SELECTOR = '.cr-rail, .cr-decor, .cr-music-player, .cr-rail-toggle, .cr-plan';
     const SETTINGS_PALETTE = `
         --dsw-alias-border-l1: #ffffff0f;
         --dsw-alias-border-l2: #ffffff1f;
         --dsw-alias-border-l3: #ffffff29;
         --dsw-alias-brand-primary: #8fb8de;
     `;
-    const SETTINGS_CSS = `${SETTINGS_ROOT_SELECTOR} { ${SETTINGS_PALETTE} }`;
-
     const SHELL_CSS = `
       /* Bundled display face for the two wordmarks only (草檀斋毛泽东字体).
          Served by this plugin's own route; scoped by family name so no other
@@ -163,40 +146,21 @@ window.__ModuleLoader__.load({
         --cr-player-control-height: 25px;
         --cr-border-red: var(--cr-accent);
 
-        /* Only the sidebar's fill is restored to the theme's own value. It is
-           the one surface the user asked to keep dark; every other shell token
-           stays native (see the note below), because overriding them globally
-           is what broke other plugins' panels. */
-        --dsw-specific-sidebar-fill: #0a0a0a;
+        /* No DSH design token is re-pointed here. The sidebar's plate is painted
+           directly on the official sidebar element below, so other plugins —
+           including those that consume --dsw-specific-sidebar-fill — keep the
+           host's own values. */
       }
-      /* Surface tokens ARE registered (see armTheme); borders, labels, state
-         colours and button fills are deliberately left at DSH's own values,
-         because re-pointing those globally is what made other plugins'
-         controls unreadable. */
-      html, body, #root {
-        /* Flat native black: the earlier build washed the whole canvas with two
-           crimson radial gradients, which showed through the sidebar as a red
-           mist behind the brand row. */
-        background-color: #0d0d0d !important;
-        background-image: none !important;
-        background-attachment: fixed !important;
-      }
+      /* No html/body/#root rules and no universal (*) rules from this theme.
+         Everything below is limited to official DSH core surfaces or to the
+         plugin's own cr-* components. Other plugins keep the host's canvas,
+         typography, selection and scrollbar colours. */
       /* ---- Left column and caption strip: painted directly ----------------
-         This is the ONLY surface the theme repaints, and it is painted on the
-         column itself rather than through a theme token. A token would be a
-         global act: the sidebar and every page would share it and could never
-         differ. Painting one element keeps every page — including other
-         plugins' panels — on the shell's own colours.
-
-         Several selectors on purpose: the shell has changed which element owns
-         the column between versions, and a miss here is invisible. */
-      [data-slot="sidebar"],
-      [data-slot="sidebar"] > div,
-      [data-cr-panel="left"],
-      aside[data-slot],
-      nav[data-slot],
-      [data-sidebar-collapsed] > aside,
-      [data-sidebar-collapsed] > nav {
+         The sidebar plate is painted on the exact official column the runtime
+         approves as data-cr-panel="left". No generic aside/nav/data-slot
+         selector is used, so a third-party panel with the same tag or slot
+         vocabulary can never inherit this background. */
+      [data-cr-panel="left"] {
         background-color: #0a0a0a !important;
         background-image: none !important;
       }
@@ -229,6 +193,15 @@ window.__ModuleLoader__.load({
       html[data-cr-chat-video-bg] [data-phase] {
         position: relative !important;
         isolation: isolate !important;
+      }
+      /* Once the video has painted its first frame it fully covers the column.
+         Keeping the still wallpaper decoded underneath doubles the large
+         background texture for no visible benefit, so drop that paint while
+         the video is ready. The still returns automatically during loading,
+         after an error, or when a static background is selected. */
+      html[data-cr-chat-video-bg]:has([data-cr-video-host] > video[data-cr-chat-video-layer][data-cr-video-ready]) [data-phase] {
+        background-image: none !important;
+        background-color: #0d0d0d !important;
       }
       [data-cr-video-host] > video[data-cr-chat-video-layer] {
         position: absolute !important;
@@ -293,15 +266,6 @@ window.__ModuleLoader__.load({
       [data-phase] [class*="body"] {
         background-color: transparent !important;
         background-image: none !important;
-      }
-      body {
-        color-scheme: dark;      }
-      ::selection {
-        background: color-mix(in srgb, var(--cr-accent) 60%, transparent);
-        color: #fff;
-      }
-      * {
-        scrollbar-color: var(--cr-red-dim) transparent;
       }
 
       /* ---- Lab rail: narrow the conversation while it is open ----------
@@ -683,9 +647,13 @@ window.__ModuleLoader__.load({
            empty so its backdrop-filter (enhancement) has a clean sample. */
         background-color: transparent !important;
         background-image: none !important;
-        /* Enhancement only: if the engine can composite it, the frost is real. */
-        -webkit-backdrop-filter: blur(18px) saturate(1.7) brightness(1.05) !important;
-        backdrop-filter: blur(18px) saturate(1.7) brightness(1.05) !important;
+        /* No backdrop-filter: the composer sits over the moving video
+           wallpaper, so an 18px live backdrop blur was re-sampled for every
+           decoded frame and burned both GPU time and offscreen VRAM. The
+           frosted look is already painted by the layered gradients on ::after;
+           keeping it paint-only looks the same while costing one static fill. */
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
         /* No border of its own — clip-path would cut it off anyway. */
         box-shadow: 0 0 14px color-mix(in srgb, var(--cr-accent) 30%, transparent) !important;
       }
@@ -1083,44 +1051,6 @@ window.__ModuleLoader__.load({
          markup or their colours. */
 
 
-      /* ---- Controls INSIDE the plugin panels stay round ------------------
-         This theme squares off its own sidebar seats, but that shape rule must
-         not follow the user into the panels those seats open: a toggle there
-         is a pill with a round knob, and the panel buttons are rounded too.
-         Scoped to the panels themselves so the sidebar keeps its square
-         treatment — nothing outside those two surfaces is touched.
-
-         The market page has no single root marker of its own, so it is matched
-         through the attributes its cards actually carry (data-market-entry /
-         -version / -detail), which the package does render. The schedule page
-         is matched through its own data-session-schedule-* marks. */
-      [data-market-entry] button,
-      [data-market-entry] [role="switch"],
-      [data-market-version] button,
-      [data-market-version] [role="switch"],
-      [data-market-detail] button,
-      [data-market-detail] [role="switch"],
-      [data-session-schedule-tasks] [role="switch"],
-      [data-session-schedule-tasks] button,
-      [data-session-schedule-task] button,
-      [data-schedule-reminder-entry] button {
-        border-radius: 9999px !important;
-      }
-      [data-market-entry] [role="switch"]::before,
-      [data-market-entry] [role="switch"]::after,
-      [data-market-entry] [role="switch"] > *,
-      [data-market-version] [role="switch"]::before,
-      [data-market-version] [role="switch"]::after,
-      [data-market-version] [role="switch"] > *,
-      [data-market-detail] [role="switch"]::before,
-      [data-market-detail] [role="switch"]::after,
-      [data-market-detail] [role="switch"] > *,
-      [data-session-schedule-tasks] [role="switch"]::before,
-      [data-session-schedule-tasks] [role="switch"]::after,
-      [data-session-schedule-tasks] [role="switch"] > * {
-        border-radius: 9999px !important;
-      }
-
       /* ---- Session rows ------------------------------------------------
          Square corners, and one crimson mist for both the selected session
          and the row under the pointer, replacing the grey veil. */
@@ -1208,8 +1138,6 @@ window.__ModuleLoader__.load({
         text-shadow: 0 0 8px rgba(255, 224, 138, 0.55) !important;
       }
 
-      /* Restore neutral control boundaries only inside the settings surface. */
-      ${SETTINGS_CSS}
 `;
 
     /* Frame-wide decoration: click-through by default; only the ornament
@@ -1225,19 +1153,19 @@ window.__ModuleLoader__.load({
       }
 
       /* The host renders sidebar.footer.action as a horizontal flex row.
-         Both plugin controls are full-width cards, so leaving that host
-         direction untouched makes the lab-status control drift beside the
-         player or wrap unpredictably. The parent is identified by the
-         player's direct child instead of a hashed host class, and the two
-         plugin entries get explicit vertical order. */
-      div:has(> .cr-music-player) {
+         Both plugin controls are full-width cards, so their own wrappers need
+         a vertical stack. The :not(:has(...)) guards mean this only applies to
+         a wrapper that contains OUR controls alone: if another plugin shares
+         the wrapper, its layout is left exactly as the host built it. */
+      div:has(> .cr-music-player):not(:has(> :not(.cr-music-player):not(.cr-rail-toggle):not(style):not(script))),
+      div:has(> .cr-rail-toggle):not(:has(> :not(.cr-music-player):not(.cr-rail-toggle):not(style):not(script))) {
         display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
         gap: 0 !important;
       }
-      div:has(> .cr-music-player),
-      div:has(> .cr-rail-toggle) {
+      div:has(> .cr-music-player):not(:has(> :not(.cr-music-player):not(.cr-rail-toggle):not(style):not(script))),
+      div:has(> .cr-rail-toggle):not(:has(> :not(.cr-music-player):not(.cr-rail-toggle):not(style):not(script))) {
         width: 100% !important;
         max-width: none !important;
         min-width: 0 !important;
@@ -1261,38 +1189,12 @@ window.__ModuleLoader__.load({
         max-width: none !important;
         min-width: 0 !important;
       }
-      /* dsh-session-manager also injects into sidebar.footer.action. Its
-         expanded action uses flex-basis: 100% plus negative side margins;
-         reset those values when it shares this footer with our player and
-         lab-rail toggle so the lower sidebar remains inside its track. */
-      div:has(> .cr-music-player) > .sm-footerBtn-wide {
-        order: 30 !important;
-        flex: 0 0 34px !important;
-        align-self: stretch !important;
-        width: 100% !important;
-        min-width: 0 !important;
-        max-width: 100% !important;
-        height: 34px !important;
-        min-height: 34px !important;
-        margin: 4px 0 0 !important;
-        box-sizing: border-box !important;
-        overflow: hidden !important;
-      }
-      div:has(> .cr-music-player) > .sm-footerBtn-rail {
-        order: 30 !important;
-        flex: 0 0 36px !important;
-        align-self: center !important;
-        width: 36px !important;
-        min-width: 36px !important;
-        max-width: 36px !important;
-        height: 36px !important;
-        min-height: 36px !important;
-        margin: 4px 0 0 !important;
-        box-sizing: border-box !important;
-      }
+      /* No rules for dsh-session-manager's sm-footerBtn-* controls: another
+         plugin's footer buttons keep their own size, margins and order. */
       .cr-decor__scan {
         position: absolute;
         inset: 0;
+        display: none;
         background-image: repeating-linear-gradient(
           to bottom,
           rgba(255, 255, 255, 0.030) 0px,
@@ -1300,11 +1202,11 @@ window.__ModuleLoader__.load({
           transparent 1px,
           transparent 3px
         );
-        mix-blend-mode: screen;
         opacity: 0.55;
       }
       .cr-decor__sweep {
         position: absolute;
+        display: none;
         left: 0;
         right: 0;
         height: 34%;
@@ -1330,6 +1232,7 @@ window.__ModuleLoader__.load({
       .cr-decor__vignette {
         position: absolute;
         inset: 0;
+        display: none;
         background: radial-gradient(
           ellipse 105% 95% at 50% 50%,
           transparent 52%,
@@ -1340,10 +1243,23 @@ window.__ModuleLoader__.load({
       .cr-decor__frame {
         position: absolute;
         inset: 0;
+        display: none;
         /* Leave the outermost window edge visually empty/black. The inner
            topbar and panel artwork provide the red framing instead. */
         box-shadow: inset 0 0 0 1px #000,
                     inset 0 0 60px rgba(0, 0, 0, 0.65);
+      }
+      /* Fixed decoration is opt-in: it paints only while the official DSH
+         conversation is the visible core view. Every other page — market,
+         settings, plugin pages, other plugin widgets — keeps its own pixels.
+         The caption bar below stays because it is this plugin's window chrome,
+         not part of any plugin page. */
+      html[data-cr-core-view] .cr-decor__scan,
+      html[data-cr-core-view] .cr-decor__sweep,
+      html[data-cr-core-view] .cr-decor__vignette,
+      html[data-cr-core-view] .cr-decor__frame,
+      html[data-cr-core-view] .cr-decor__rule {
+        display: block;
       }
       .cr-decor__topbar {
         position: absolute;
@@ -1407,6 +1323,7 @@ window.__ModuleLoader__.load({
         left: 0;
         width: 100%;
         height: 1px;
+        display: none;
         background: var(--cr-red) !important;
         background-image: none !important;
         box-shadow: 0 0 10px color-mix(in srgb, var(--cr-accent) 95%, transparent),
@@ -1787,7 +1704,9 @@ window.__ModuleLoader__.load({
 
     const frameElement = () => {
       const overlay = document.querySelector('[data-shell-overlay]');
-      return overlay ? overlay.parentElement : null;
+      const frame = overlay ? overlay.parentElement : null;
+      /* Only the official DSH layout frame is ever measured or marked. */
+      return frame && frame.closest && frame.closest(CORE_ROOT_SELECTOR) ? frame : null;
     };
 
     /* Split a grid template on TOP-LEVEL spaces only: `minmax(400px, 1fr)`
@@ -2547,9 +2466,7 @@ window.__ModuleLoader__.load({
           color-mix(in srgb, var(--cr-accent) 34%, transparent) 65%,
           color-mix(in srgb, var(--cr-accent) 6%, transparent) 100%
         );
-        box-shadow: 0 0 24px color-mix(in srgb, var(--cr-accent) 60%, transparent);
         animation: cr-rail-scan 4.2s linear infinite;
-        will-change: transform;
         -webkit-clip-path: polygon(
           0 14px, 14px 0,
           calc(100% - 14px) 0, 100% 14px,
@@ -2983,6 +2900,7 @@ window.__ModuleLoader__.load({
       }
       .cr-system-monitor__fill {
         display: block;
+        width: 100%;
         height: 100%;
         min-width: 0;
         /* A darker head grading into the chosen tone, then a pale tip, so the
@@ -2994,7 +2912,8 @@ window.__ModuleLoader__.load({
           color-mix(in srgb, var(--cr-monitor-tone) 45%, #fff)
         );
         box-shadow: 0 0 8px color-mix(in srgb, var(--cr-monitor-tone) 85%, transparent);
-        transition: width 240ms ease-out;
+        transform-origin: left center;
+        transition: transform 240ms ease-out;
       }
       .cr-system-monitor__network {
         display: grid;
@@ -3511,6 +3430,7 @@ window.__ModuleLoader__.load({
       }
       .cr-fake-progress__fill {
         display: block;
+        width: 100%;
         height: 100%;
         background: linear-gradient(
           90deg,
@@ -3519,7 +3439,8 @@ window.__ModuleLoader__.load({
           color-mix(in srgb, var(--cr-fake-tone) 45%, #fff)
         );
         box-shadow: 0 0 7px color-mix(in srgb, var(--cr-fake-tone) 82%, transparent);
-        transition: width .42s ease-out;
+        transform-origin: left center;
+        transition: transform .42s ease-out;
       }
       @keyframes cr-fake-log-in {
         from { opacity: 0; transform: translateY(5px); }
@@ -3773,6 +3694,7 @@ window.__ModuleLoader__.load({
 
       React.useEffect(function () {
         const id = window.setInterval(function () {
+          if (document.hidden) return;
           setView(function (prev) {
             const next = prev.top + 1;
             /* >= not >: at top === length the modulo in the render already
@@ -3956,7 +3878,7 @@ window.__ModuleLoader__.load({
        One row of readings refreshes and hops into view on every beat. */
     const TICKER_ROWS = 1;
     const TICKER_COLS = 2;
-    const TICKER_BEAT_MS = 900;
+    const TICKER_BEAT_MS = 1200;
 
     function MetricTicker() {
       /* State is the matrix contents plus the row currently animating.
@@ -3969,6 +3891,7 @@ window.__ModuleLoader__.load({
 
       React.useEffect(function () {
         const id = window.setInterval(function () {
+          if (document.hidden) return;
           setMatrix(function (prev) {
             /* Shift every row up by one and append a fresh shuffled row. */
             const rows = prev.rows.slice(1);
@@ -4069,6 +3992,7 @@ window.__ModuleLoader__.load({
         let alive = true;
         let timer = null;
         const read = function () {
+          if (document.hidden) return;
           fetchJsonWithTimeout('/cyber-red-ui/metrics', {
             method: 'GET',
             cache: 'no-store',
@@ -4086,7 +4010,7 @@ window.__ModuleLoader__.load({
           });
         };
         read();
-        timer = window.setInterval(read, 1600);
+        timer = window.setInterval(read, 2500);
         return function () {
           alive = false;
           if (timer !== null) window.clearInterval(timer);
@@ -4106,7 +4030,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'cr-system-monitor__value' }, formatPercent(value))
           ),
           h('div', { className: 'cr-system-monitor__track', 'aria-hidden': true },
-            h('span', { className: 'cr-system-monitor__fill', style: { width: width + '%' } })
+            h('span', { className: 'cr-system-monitor__fill', style: { transform: 'scaleX(' + (width / 100) + ')' } })
           )
         );
       };
@@ -4313,7 +4237,9 @@ window.__ModuleLoader__.load({
       }, []);
 
       React.useEffect(function () {
-        const timer = window.setInterval(function () { clockState[1](Date.now()); }, 1000);
+        const timer = window.setInterval(function () {
+          if (!document.hidden) clockState[1](Date.now());
+        }, 1000);
         return function () { window.clearInterval(timer); };
       }, []);
 
@@ -4460,6 +4386,7 @@ window.__ModuleLoader__.load({
       React.useEffect(function () {
         if (!show) return undefined;
         const id = window.setInterval(function () {
+          if (document.hidden) return;
           setLog(function (previous) {
             const nextIndex = previous.next;
             const rows = previous.rows.slice(1);
@@ -4477,8 +4404,11 @@ window.__ModuleLoader__.load({
       React.useEffect(function () {
         if (!show) return undefined;
         const id = window.setInterval(function () {
-          setProgressTick(function (tick) { return (tick + 1) % 120; });
-        }, 500);
+          if (document.hidden) return;
+          /* Same 60s cycle at half the render rate; the bars are transform
+             animations now, so each step stays on the compositor. */
+          setProgressTick(function (tick) { return (tick + 2) % 120; });
+        }, 1000);
         return function () { window.clearInterval(id); };
       }, [show]);
 
@@ -4516,7 +4446,7 @@ window.__ModuleLoader__.load({
               return h('div', { className: 'cr-fake-progress__row', key: task.label },
                 h('span', { className: 'cr-fake-progress__label' }, task.label),
                 h('span', { className: 'cr-fake-progress__track', 'aria-hidden': true },
-                  h('span', { className: 'cr-fake-progress__fill', style: { width: percent + '%' } })
+                  h('span', { className: 'cr-fake-progress__fill', style: { transform: 'scaleX(' + (percent / 100) + ')' } })
                 ),
                 h('span', { className: 'cr-fake-progress__value' }, percent + '%')
               );
@@ -4616,8 +4546,9 @@ window.__ModuleLoader__.load({
           h(SystemMonitor),
           h(WorldStatusCard),
           h(FakeStatusCards),
-          /* Code scroll: fills the rail's remaining space above the matrix. */
-          h(CodeScroll),
+          /* CodeScroll is intentionally not mounted: its stylesheet has always
+             hidden .cr-code, yet its 700ms React timer kept re-rendering a
+             hidden subtree (and burning battery) for the whole session. */
           /* Keep the title and its single scrolling number row adjacent. */
           tickerVisibleNow ? h(MetricTicker) : null
         )
@@ -4765,10 +4696,31 @@ window.__ModuleLoader__.load({
         });
       };
       let disposed = false;
+      let rafId = 0;
       const sync = function () {
         if (!disposed && isRightbarOpen() && isLabOpen()) setLabOpen(false);
       };
-      const observer = new MutationObserver(sync);
+      const schedule = function () {
+        if (disposed || rafId) return;
+        rafId = window.requestAnimationFrame(function () {
+          rafId = 0;
+          sync();
+        });
+      };
+      const observer = new MutationObserver(function (records) {
+        for (const record of records) {
+          if (record.type === 'attributes') { schedule(); return; }
+          if (record.type !== 'childList') continue;
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            if ((node.matches && node.matches('[data-sidebar-right-session]')) ||
+                (node.querySelector && node.querySelector('[data-sidebar-right-session]'))) {
+              schedule();
+              return;
+            }
+          }
+        }
+      });
       observer.observe(document.body, {
         attributes: true,
         attributeFilter: ['data-sidebar-right-open', 'aria-hidden', 'hidden'],
@@ -4780,6 +4732,7 @@ window.__ModuleLoader__.load({
       return function () {
         disposed = true;
         observer.disconnect();
+        if (rafId) window.cancelAnimationFrame(rafId);
       };
     };
     const closeOpenRightbar = function (layout) {
@@ -6882,23 +6835,14 @@ window.__ModuleLoader__.load({
         let slotDisposers = [];
 
         const armTheme = function () {
-          /* Guard: a second registration for the same id throws. */
           if (themeDisposers.length > 0) return;
-          /* Exactly ONE token is registered: the sidebar's own fill. In the
-             original design the left column's darker plate came from this
-             token alone, while pages used the shell's --dsw-alias-bg-base.
-
-             Registering the whole TOKENS table was the original mistake: it
-             also re-pointed bg-base, layer fills, borders and state colours,
-             all of which are shared by every page — so the sidebar and the
-             pages could never look different, and other plugins' controls lost
-             their contrast. One token keeps the two separate. */
-          const layer = ctx.theme.register({
-            id: THEME_ID,
-            colorScheme: 'dark',
-            tokens: { '--dsw-specific-sidebar-fill': '#0a0a0a' },
-          });
-          themeDisposers = [layer];
+          /* Deliberately registers NO DSH theme layer and NO design tokens.
+             The old single-token layer still re-coloured every consumer of
+             --dsw-specific-sidebar-fill, including other plugins. The sidebar
+             plate is painted directly on the official sidebar element by
+             SHELL_CSS; nothing is re-pointed globally. Keep a no-op disposer
+             so the master switch's armed/disarmed bookkeeping still works. */
+          themeDisposers = [function () {}];
         };
         const disarmTheme = function () {
           for (const d of themeDisposers) { try { d(); } catch (e) { /* already gone */ } }
@@ -7018,6 +6962,7 @@ window.__ModuleLoader__.load({
           /* Restore the frame grid to the shell's own value. */
           root.removeAttribute('data-cr-rail-open');
           root.removeAttribute('data-cr-stats-capturing');
+          root.removeAttribute('data-cr-core-view');
           root.style.removeProperty('--cr-rail-w');
           root.style.removeProperty('--cr-rail-top');
           root.style.removeProperty('--cr-rail-head');
@@ -7534,6 +7479,7 @@ window.__ModuleLoader__.load({
           let failedSource = '';
           let retryTimer = 0;
           let revealTimer = 0;
+          let syncRaf = 0;
           let disposed = false;
           const active = function () { return isVideoChatBackground(); };
           const draw = function () {
@@ -7551,6 +7497,16 @@ window.__ModuleLoader__.load({
               frame.setAttribute('data-cr-video-ready', '');
               return true;
             } catch (e) { return false; }
+          };
+          /* Drop the backing store as soon as the fallback is not on screen.
+             A 1280-wide 2D canvas holds a multi-megabyte RGB texture; keeping
+             it updated (and allocated) for the whole playback was pure waste,
+             because the real <video> layer is what the user sees. */
+          const releaseFrame = function () {
+            if (!frame) return;
+            frame.removeAttribute('data-cr-video-ready');
+            if (frame.width !== 0) frame.width = 0;
+            if (frame.height !== 0) frame.height = 0;
           };
           const holdFrame = function () {
             draw();
@@ -7571,6 +7527,23 @@ window.__ModuleLoader__.load({
             draw();
             video.setAttribute('data-cr-video-ready', '');
             if (host) host.removeAttribute('data-cr-video-frame-fallback');
+            releaseFrame();
+          };
+          /* Only a loop boundary (or a stalled/seeked frame) needs the held
+             canvas. Normal playback leaves the canvas empty: the video itself
+             is already painted by the compositor at its native frame rate. */
+          const syncFrame = function () {
+            if (!video || !frame || !host || !active()) return;
+            if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+            const duration = Number(video.duration) || 0;
+            if (duration > 0.08 && video.currentTime > duration - 0.16) {
+              holdFrame();
+              return;
+            }
+            if (host.hasAttribute('data-cr-video-frame-fallback') && video.currentTime >= 0.02) {
+              host.removeAttribute('data-cr-video-frame-fallback');
+              releaseFrame();
+            }
           };
           const ensure = function () {
             if (video) return;
@@ -7588,11 +7561,9 @@ window.__ModuleLoader__.load({
             video.addEventListener('loadeddata', draw);
             video.addEventListener('canplay', reveal);
             video.addEventListener('playing', reveal);
-            video.addEventListener('timeupdate', function () {
-              if (video.duration && video.currentTime > video.duration - 0.12) holdFrame();
-              else draw();
-            });
+            video.addEventListener('timeupdate', syncFrame);
             video.addEventListener('seeking', holdFrame);
+            video.addEventListener('seeked', reveal);
             video.addEventListener('waiting', holdFrame);
             video.addEventListener('stalled', holdFrame);
             video.addEventListener('ended', function () {
@@ -7624,8 +7595,7 @@ window.__ModuleLoader__.load({
             if (timer) return;
             timer = window.setInterval(function () {
               if (!video || !video.isConnected || !active()) return;
-              if (video.duration && video.currentTime > video.duration - 0.15) holdFrame();
-              else draw();
+              syncFrame();
             }, 80);
             const result = video.play();
             if (result && typeof result.catch === 'function') result.catch(function () {});
@@ -7697,11 +7667,28 @@ window.__ModuleLoader__.load({
              change. Dropping it to "save work" broke video playback and the
              attribute bookkeeping around it. sync() now returns early when no
              video wallpaper is selected, which is where the saving comes from. */
-          observer = new MutationObserver(sync);
+          const scheduleSync = function () {
+            if (disposed || syncRaf) return;
+            syncRaf = window.requestAnimationFrame(function () {
+              syncRaf = 0;
+              if (!disposed) sync();
+            });
+          };
+          observer = new MutationObserver(function () {
+            if (disposed || !active()) return;
+            /* Once the host and both layers are mounted, unrelated app
+               mutations (streaming tokens, tool cards, hover effects) have no
+               bearing on playback. Ignore them instead of re-running sync on
+               every mutation batch. Only mount/unmount transitions matter. */
+            if (host && host.isConnected && video && video.isConnected && frame && frame.isConnected) return;
+            if (!host && !document.querySelector('[data-phase]')) return;
+            scheduleSync();
+          });
           observer.observe(document.body, { childList: true, subtree: true });
           return function () {
             disposed = true;
             if (observer) observer.disconnect();
+            if (syncRaf) window.cancelAnimationFrame(syncRaf);
             if (timer) window.clearInterval(timer);
             if (retryTimer) window.clearTimeout(retryTimer);
             if (revealTimer) window.clearTimeout(revealTimer);
@@ -7810,6 +7797,13 @@ window.__ModuleLoader__.load({
           const rewriteText = (node, table) => {
             if (node.nodeType !== 3) return;
             if (isSettingsSurface(node.parentElement)) return;
+            /* dshmarket owns every word it renders, including its portalled
+               previews. Never retitle anything inside that surface. */
+            if (isMarketSurface(node.parentElement)) return;
+            /* Only official DSH core copy is ever retitled. Foreign plugin
+               slot hosts (session-manager, etc.) and body-level widgets are
+               left with their own wording. */
+            if (isForeignPluginSurface(node.parentElement) || !isCoreRootElement(node.parentElement)) return;
             const original = node.nodeValue;
             if (!original) return;
             const trimmed = original.trim();
@@ -7834,6 +7828,8 @@ window.__ModuleLoader__.load({
             const nodes = root.querySelectorAll('[aria-label], [title]');
             for (const el of nodes) {
               if (isSettingsSurface(el)) continue;
+              if (isMarketSurface(el)) continue;
+              if (isForeignPluginSurface(el) || !isCoreRootElement(el)) continue;
               for (const attr of ['aria-label', 'title']) {
                 const value = el.getAttribute(attr);
                 if (!value) continue;
@@ -7853,7 +7849,7 @@ window.__ModuleLoader__.load({
           };
 
           const retitle = () => {
-            syncSettingsSurfaces();
+            syncSettingsSurfaces(false);
             /* Scoped renames first. */
             const roots = document.querySelectorAll(ROOT_SELECTOR);
             for (const root of roots) {
@@ -7861,28 +7857,32 @@ window.__ModuleLoader__.load({
                  schedule entries there, and every sibling plugin's form,
                  keep the shell's own wording. */
               if (isSettingsSurface(root)) continue;
+              if (isMarketSurface(root)) continue;
+              if (isForeignPluginSurface(root) || !isCoreRootElement(root)) continue;
               walkText(root, RENAMES);
               rewriteAttributes(root, RENAMES);
             }
-            /* Permission labels: whole-body, exact-match only. Settings
-               regions are excluded here too, so a host page is never
-               retitled even when the label appears inside it. */
-            if (!isSettingsSurface(document.body)) {
-              walkText(document.body, GLOBAL_RENAMES);
-              rewriteAttributes(document.body, GLOBAL_RENAMES);
-            } else {
-              for (const root of roots) {
-                if (isSettingsSurface(root)) continue;
-                walkText(root, GLOBAL_RENAMES);
-                rewriteAttributes(root, GLOBAL_RENAMES);
-              }
+            /* Permission/mode labels: UI chrome only, never the transcript.
+               A whole-body TreeWalker here used to walk every message on every
+               streaming token. Menus/dialogs are portalled to body, so they
+               are listed explicitly instead. */
+            const globalRoots = document.querySelectorAll(
+              'nav, aside, [role="navigation"], [role="dialog"], [role="menu"], ' +
+              '[role="menubar"], [role="listbox"], [role="tooltip"], ' +
+              '[data-composer-card], [data-composer-seat], header, footer'
+            );
+            for (const root of globalRoots) {
+              if (isSettingsSurface(root) || isMarketSurface(root)) continue;
+              if (isForeignPluginSurface(root) || !isCoreRootElement(root)) continue;
+              walkText(root, GLOBAL_RENAMES);
+              rewriteAttributes(root, GLOBAL_RENAMES);
             }
             /* The running row's timed form ("深度求索中，用时 N秒"): rewrite the
                leading phrase only, so the elapsed time survives. The whole
                original string is remembered, exactly as in rewriteText, so
                withdrawing the plan puts the shell's wording back. */
             for (const row of document.querySelectorAll('[data-chat-running]')) {
-              if (isSettingsSurface(row)) continue;
+              if (!isThemeableElement(row) || isOwnUiElement(row)) continue;
               const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, null);
               let node = walker.nextNode();
               while (node) {
@@ -7902,30 +7902,48 @@ window.__ModuleLoader__.load({
 
           retitle();
           /* The UI mounts asynchronously and re-renders on locale/route
-             changes, so keep observing within this plugin's lifetime. The
-             rewrite runs SYNCHRONOUSLY inside the MutationObserver callback,
-             which is a microtask that fires after the DOM change but BEFORE
-             the browser paints — so the original copy never flashes.
-
-             characterData is observed too, so a text node that React swaps
-             back to the original wording re-triggers the rewrite immediately.
-
-             The `running` flag guards against re-entry: rewriting a node
-             fires another mutation, which the flag swallows. */
+             changes, so keep observing within this plugin's lifetime. Rewrites
+             are coalesced to one animation frame and transcript/own-widget
+             mutations are ignored: streaming tokens must not trigger a walk of
+             the entire application for every chunk. */
           let running = false;
+          let rafId = 0;
           const schedule = () => {
-            if (running) return;
-            running = true;
-            try {
-              retitle();
-            } finally {
-              running = false;
-              /* Drop our own records: rewriting a text node is itself a
-                 mutation, so without this the rewrite loop never ends. */
-              try { observer.takeRecords(); } catch (e) { /* gone */ }
-            }
+            if (running || rafId) return;
+            rafId = window.requestAnimationFrame(function () {
+              rafId = 0;
+              if (running) return;
+              running = true;
+              try {
+                retitle();
+              } finally {
+                running = false;
+                /* Drop our own records: rewriting a text node is itself a
+                   mutation, so without this the rewrite loop never ends. */
+                try { observer.takeRecords(); } catch (e) { /* gone */ }
+              }
+            });
           };
-          const observer = new MutationObserver(schedule);
+          const ignoreTarget = function (target) {
+            const el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+            if (!el || !el.closest) return false;
+            /* This plugin's own widgets update many times a second. */
+            if (isOwnUiElement(el)) return true;
+            if (isSettingsSurface(el) || isMarketSurface(el) || isForeignPluginSurface(el)) return true;
+            /* Streaming transcript text never contains a renamed control.
+               Running-state rows and the composer are the exceptions. */
+            if (el.closest('[data-conversation-scroll], [data-conversation-content]') &&
+                !el.closest('[data-chat-running], [data-composer-card], [data-composer-seat]')) return true;
+            return false;
+          };
+          const observer = new MutationObserver(function (records) {
+            for (const record of records) {
+              if (!ignoreTarget(record.target)) {
+                schedule();
+                return;
+              }
+            }
+          });
           observer.observe(document.body, {
             childList: true,
             subtree: true,
@@ -7955,6 +7973,7 @@ window.__ModuleLoader__.load({
 
           return function () {
             observer.disconnect();
+            if (rafId) window.cancelAnimationFrame(rafId);
             window.clearTimeout(bootTimer);
             restoreAll();
           };
@@ -7985,6 +8004,11 @@ window.__ModuleLoader__.load({
            normal conversation screen there are NO settings roots, so every one
            of those ancestor walks was pure waste. */
         let settingsRootCache = null;
+        /* Same cache idea for dshmarket. Null until the first pass publishes
+           it; after that every hot loop asks this Set instead of walking
+           ancestors with closest(). */
+        let marketRootCache = null;
+        let coreConversationActive = false;
 
         const isSettingsSurface = function (el) {
           if (!el || el.nodeType !== 1) return false;
@@ -7999,8 +8023,68 @@ window.__ModuleLoader__.load({
           return !!el.closest(SETTINGS_ROOT_SELECTOR);
         };
 
+        const isMarketSurface = function (el) {
+          if (!el || el.nodeType !== 1) return false;
+          if (marketRootCache !== null) {
+            if (marketRootCache.size === 0) return false;
+            for (const root of marketRootCache) {
+              if (root === el || root.contains(el)) return true;
+            }
+            return false;
+          }
+          return !!el.closest(MARKET_SURFACE_SELECTOR);
+        };
+
+        /* ---- Plugin ownership boundaries -------------------------------
+           DSH wraps every client-plugin contribution in a [data-plugin] host.
+           Official DSH UI is @deepseek-ai/*; this theme is dsh-cyber-red-ui.
+           A wrapper naming any other plugin is a foreign surface: its DOM is
+           never marked, restyled, retitled or measured by this theme. This is
+           the generic rule that keeps session-manager footer controls, the
+           whale widget (when slotted), market cards and every other plugin's
+           panel out of the theme's reach without naming each plugin. */
+        const isForeignPluginSurface = function (el) {
+          return !!(el && el.nodeType === 1 && el.closest &&
+            el.closest(FOREIGN_PLUGIN_SELECTOR));
+        };
+        const isOwnUiElement = function (el) {
+          return !!(el && el.nodeType === 1 && el.closest && el.closest(OWN_UI_SELECTOR));
+        };
+        /* The official root layout host owns the DSH shell. Anything attached
+           directly to body outside it (for example the whale widget's fixed
+           menu) is not DSH chrome and is never a theme target. */
+        const isCoreRootElement = function (el) {
+          return !!(el && el.nodeType === 1 && el.closest && el.closest(CORE_ROOT_SELECTOR));
+        };
+        /* Only official core DOM (minus other plugins' contributions) and this
+           plugin's own components are allowed to carry theme marks. */
+        const isThemeableElement = function (el) {
+          if (!el || el.nodeType !== 1) return false;
+          if (isSettingsSurface(el) || isMarketSurface(el) || isForeignPluginSurface(el)) return false;
+          return isOwnUiElement(el) || isCoreRootElement(el);
+        };
+        const isCoreConversationVisible = function () {
+          /* Layout-free on purpose: this runs from the copy observer too. DSH
+             mounts [data-phase] only while the core conversation is the active
+             page; plugin pages and the market unmount it. Modals layered over
+             a live conversation are handled separately by the caller. */
+          return !!document.querySelector('[data-phase]');
+        };
+        /* Geometry marks may only land on the official shell itself: the core
+           sidebar, the shared frame and its direct split handles, or the active
+           core conversation. A different page rendered by any plugin (official
+           or third-party) never qualifies, even if it sits inside the root. */
+        const isGeometryTarget = function (el) {
+          if (!el || el.nodeType !== 1) return false;
+          if (!isThemeableElement(el) || isOwnUiElement(el)) return false;
+          if (el.closest('[data-slot="sidebar"], [data-cr-panel="left"]')) return true;
+          if (el.hasAttribute('data-cr-frame')) return true;
+          if (el.parentElement && el.parentElement.hasAttribute('data-cr-frame')) return true;
+          return coreConversationActive;
+        };
+
         const SETTINGS_MARKED_SELECTOR = '[' + RUNTIME_ATTRS.join('], [') + ']';
-        const syncSettingsSurfaces = function () {
+        const syncSettingsSurfaces = function (fullCleanup) {
           const roots = new Set(document.querySelectorAll('[data-shortcut-modal="settings"]'));
           for (const anchor of document.querySelectorAll(
             '[data-slot="settings.section"], [data-cr-settings-self]'
@@ -8010,13 +8094,13 @@ window.__ModuleLoader__.load({
           if (isSettingsRoute()) {
             for (const root of document.querySelectorAll('main, [role="main"]')) roots.add(root);
           }
+          /* Do not stamp the host settings page: its own DOM stays untouched.
+             Older builds wrote this attribute, so withdraw any copy still on
+             the page. The cache below is enough to recognise settings. */
           for (const stale of document.querySelectorAll('[data-cr-settings-surface]')) {
-            if (!roots.has(stale)) stale.removeAttribute('data-cr-settings-surface');
+            stale.removeAttribute('data-cr-settings-surface');
           }
           for (const root of roots) {
-            if (!root.hasAttribute('data-cr-settings-surface')) {
-              root.setAttribute('data-cr-settings-surface', '');
-            }
             for (const el of [root, ...root.querySelectorAll(SETTINGS_MARKED_SELECTOR)]) {
               for (const attr of RUNTIME_ATTRS) {
                 if (el.hasAttribute(attr)) el.removeAttribute(attr);
@@ -8027,10 +8111,57 @@ window.__ModuleLoader__.load({
           /* Publish for this pass: isSettingsSurface() consults this instead of
              walking ancestors for every element it is asked about. */
           settingsRootCache = roots;
+
+          /* ---- The plugin market is another plugin's surface -------------
+             dshmarket renders into its own root (and portals previews into a
+             body-level host). Keep every runtime stamp off both, and remove
+             any mark an earlier build left behind — those stale data-cr-edge /
+             data-cr-panel seals are what turned market cards into framed
+             panels and stripped their borders. */
+          const marketRoots = new Set(document.querySelectorAll(MARKET_SURFACE_SELECTOR));
+          for (const root of marketRoots) {
+            for (const el of [root, ...root.querySelectorAll(SETTINGS_MARKED_SELECTOR)]) {
+              for (const attr of RUNTIME_ATTRS) {
+                if (el.hasAttribute(attr)) el.removeAttribute(attr);
+              }
+              el.style.removeProperty('--cr-edge-top');
+            }
+          }
+          marketRootCache = marketRoots;
+
+          /* ---- Generic cleanup ------------------------------------------
+             Remove every runtime stamp an older build left on anything that
+             is not official DSH core or this plugin's own UI. This sweeps
+             foreign [data-plugin] hosts (session-manager, market, ...) and
+             unslotted body-level widgets such as the whale menu. */
+          if (fullCleanup) {
+            const coreVisible = isCoreConversationVisible();
+            coreConversationActive = coreVisible;
+            for (const el of document.querySelectorAll(SETTINGS_MARKED_SELECTOR)) {
+              if (isGeometryTarget(el)) continue;
+              for (const attr of RUNTIME_ATTRS) {
+                if (el.hasAttribute(attr)) el.removeAttribute(attr);
+              }
+              el.style.removeProperty('--cr-edge-top');
+            }
+
+            /* Publish whether the core conversation is genuinely on screen so
+               the fixed decoration can stay off every other surface. A modal
+               (settings, market portal, a plugin dialog) also turns it off:
+               a full-window overlay must never paint over foreign UI. */
+            const modalOpen = !!document.querySelector(
+              '[data-shortcut-modal="settings"], [role="dialog"][aria-modal="true"]'
+            );
+            const coreView = coreVisible && !modalOpen && !document.querySelector(MARKET_ROOT_SELECTOR);
+            const docEl = document.documentElement;
+            if (docEl.hasAttribute('data-cr-core-view') !== coreView) {
+              docEl.toggleAttribute('data-cr-core-view', coreView);
+            }
+          }
         };
 
         const isMainSidebarElement = function (el) {
-          return !!el && !isSettingsSurface(el) &&
+          return !!el && isThemeableElement(el) && !isOwnUiElement(el) &&
             !el.closest('[role="dialog"], [data-phase], [data-dsh-market-root], .cr-rail') &&
             !!el.closest('[data-slot="sidebar"], [data-cr-panel="left"]');
         };
@@ -8090,7 +8221,34 @@ window.__ModuleLoader__.load({
           };
 
           const tag = () => {
-            syncSettingsSurfaces();
+            syncSettingsSurfaces(true);
+            /* Everything that holds the market root (its shell column, the
+               shared frame, main wrappers) is part of that foreign surface
+               too: framing or edge-stripping any of them would still change
+               how the market page renders. Collect these ancestors once per
+               pass. The market's own portal is outside the shell and is
+               covered directly by isMarketSurface(). */
+            const marketWrappers = new Set();
+            for (const marketRoot of document.querySelectorAll(MARKET_ROOT_SELECTOR)) {
+              for (let scope = marketRoot.parentElement; scope && scope !== document.documentElement; scope = scope.parentElement) {
+                marketWrappers.add(scope);
+              }
+            }
+            const WRAPPER_GEOMETRY_ATTRS = [
+              'data-cr-panel', 'data-cr-panel-static',
+              'data-cr-edge', 'data-cr-edge-static',
+              'data-cr-divider', 'data-cr-divider-static',
+              'data-cr-rule', 'data-cr-convo', 'data-cr-convo-host',
+              'data-cr-composer', 'data-cr-composer-input', 'data-cr-send',
+              'data-cr-composer-toolbar', 'data-cr-composer-stats',
+              'data-cr-hero', 'data-cr-hero-scroll',
+            ];
+            for (const wrapper of marketWrappers) {
+              for (const attr of WRAPPER_GEOMETRY_ATTRS) {
+                if (wrapper.hasAttribute(attr)) wrapper.removeAttribute(attr);
+              }
+              wrapper.style.removeProperty('--cr-edge-top');
+            }
             /* ---- 1. Column dividers -------------------------------
                There is one split on each side of the conversation column
                (sidebar | conversation | right rail), so every candidate is
@@ -8110,6 +8268,16 @@ window.__ModuleLoader__.load({
                  keeps the crimson frame and divider off host and sibling
                  plugin settings pages. */
               if (isSettingsSurface(el)) continue;
+              /* The market and anything wrapping it belong to another plugin.
+                 This is the guard the geometry pass was missing: tall bordered
+                 market cards used to be mistaken for side columns and stamped
+                 with data-cr-edge / data-cr-panel, which drew this theme's SVG
+                 frames over them and neutralised their own borders. */
+              if (isMarketSurface(el) || marketWrappers.has(el)) continue;
+              /* Generic boundary: only official core shell/sidebar/conversation
+                 nodes are candidates. This excludes every foreign [data-plugin]
+                 subtree and every unslotted body-level widget (whale menu etc.). */
+              if (!isGeometryTarget(el)) continue;
               /* Long message/code/tool blocks can carry their own border and
                  height. They are content inside the conversation, never side
                  panels; exclude them before the geometry pass can stamp an
@@ -8251,7 +8419,7 @@ window.__ModuleLoader__.load({
             /* The blank-session hero only exists on the conversation surface.
                A settings page is a different route, so a match there is a
                coincidence and must not be rewritten. */
-            if (heroHeadline && !isSettingsSurface(heroHeadline)) {
+            if (heroHeadline && isGeometryTarget(heroHeadline) && !marketWrappers.has(heroHeadline)) {
               heroHeadline.setAttribute('data-cr-hero-title', '');
               /* First sighting: this is the shell's own headline, before we
                  have replaced it. Remember it so the plan can put it back. */
@@ -8289,7 +8457,7 @@ window.__ModuleLoader__.load({
                 let best = null;
                 let bestArea = 0;
                 for (const el of document.querySelectorAll('body *')) {
-                  if (isSettingsSurface(el)) continue;
+                  if (!isGeometryTarget(el) || marketWrappers.has(el)) continue;
                   if (el.classList && el.classList.contains('cr-rail')) continue;
                   if (el.hasAttribute('data-cr-edge')) continue;
                   const b = el.getBoundingClientRect();
@@ -8358,7 +8526,7 @@ window.__ModuleLoader__.load({
                the owner's style never changes between passes. */
             const card = Array.from(document.querySelectorAll('[data-composer-card]'))
               .filter((candidate) => {
-                if (isSettingsSurface(candidate)) return false;
+                if (!isGeometryTarget(candidate) || marketWrappers.has(candidate)) return false;
                 const rect = candidate.getBoundingClientRect();
                 const style = getComputedStyle(candidate);
                 return rect.width > 0 && rect.height > 0 &&
@@ -8389,6 +8557,9 @@ window.__ModuleLoader__.load({
                re-render on hover cannot fight with it. */
             const stripInlineFill = function (el) {
               if (!el || !el.style) return;
+              /* Never rewrite inline styles on another plugin's contribution
+                 embedded in the composer (toolbar buttons, add-ons, etc.). */
+              if (!isThemeableElement(el) || isOwnUiElement(el)) return;
               if (el.style.getPropertyValue('background-color')) {
                 el.style.setProperty('background-color', 'transparent', 'important');
               }
@@ -8471,7 +8642,7 @@ window.__ModuleLoader__.load({
               document.querySelector('[data-cr-brand-name]'),
             ].filter(Boolean);
             for (const anchor of brandAnchors) {
-              if (isSettingsSurface(anchor)) continue;
+              if (!isGeometryTarget(anchor)) continue;
               let node = anchor.parentElement;
               let depth = 0;
               while (node && node !== document.body && depth < 8) {
@@ -8621,6 +8792,7 @@ window.__ModuleLoader__.load({
               }
             }
             for (const el of indicatorCandidates) {
+              if (!isThemeableElement(el) || isOwnUiElement(el)) continue;
               if (el.hasAttribute('data-cr-spin')) continue;
               /* Never treat the plugin's own rail as a spinner. */
               if (el.closest && el.closest('.cr-rail')) continue;
@@ -8733,6 +8905,7 @@ window.__ModuleLoader__.load({
                 if (!text || text.length > 12) return;
                 const el = node.parentElement;
                 if (!el) return;
+                if (!isThemeableElement(el) || isOwnUiElement(el)) return;
                 if (SECTION_LABELS.indexOf(text) !== -1) stampFlag(el, 'data-cr-section', true);
                 if (looksLikeTime(text)) stampFlag(el, 'data-cr-time', true);
               });
@@ -8746,7 +8919,7 @@ window.__ModuleLoader__.load({
               '[data-cr-composer], [role="menu"], [role="listbox"], [role="dialog"]'
             );
             for (const scope of effortScopes) {
-              if (isSettingsSurface(scope)) continue;
+              if (!isGeometryTarget(scope) || marketWrappers.has(scope)) continue;
               for (const el of scope.querySelectorAll('[data-cr-effort-high]')) {
                 const t = (el.textContent || '').trim();
                 if (t !== 'High' && t !== '高') el.removeAttribute('data-cr-effort-high');
@@ -8764,6 +8937,7 @@ window.__ModuleLoader__.load({
                 if (!text || text.length > 12) return;
                 const el = node.parentElement;
                 if (!el) return;
+                if (!isGeometryTarget(el) || marketWrappers.has(el)) return;
                 if (text === 'High' || text === '高') stampFlag(el, 'data-cr-effort-high', true);
                 if (text === 'max' || text === 'Max' || text === 'MAX') stampFlag(el, 'data-cr-effort-max', true);
                 if (text === 'off' || text === 'Off' || text === 'OFF') stampFlag(el, 'data-cr-effort-off', true);
@@ -8774,27 +8948,50 @@ window.__ModuleLoader__.load({
 
           tag();
           /* Batched and self-guarded: stamping attributes mutates the
-             observed subtree, so the pass must not re-enter itself. The pass
-             runs SYNCHRONOUSLY inside the MutationObserver callback (a
-             microtask before paint), so a re-render — e.g. collapsing the
-             sidebar — recolours the folder icons in the same frame instead
-             of flashing blue for a beat. */
+             observed subtree, so the pass must not re-enter itself. Passes are
+             coalesced into an animation frame and ignore transcript tokens,
+             settings internals and this plugin's own fast-updating widgets.
+             Without that filter a streaming reply re-ran the whole geometry
+             pass for every chunk, which is what made typing and scrolling
+             stutter on long conversations. */
           let running = false;
+          let rafId = 0;
           const schedule = () => {
-            if (running) return;
-            running = true;
-            try {
-              tag();
-            } finally {
-              running = false;
-              /* Discard the records this pass just created. Re-stamping the
-                 same attributes counts as a mutation, so without this the
-                 observer re-queues itself forever and the page never settles —
-                 which showed up as the composer sliding up and down. */
-              try { observer.takeRecords(); } catch (e) { /* gone */ }
-            }
+            if (running || rafId) return;
+            rafId = window.requestAnimationFrame(function () {
+              rafId = 0;
+              if (running) return;
+              running = true;
+              try {
+                tag();
+              } finally {
+                running = false;
+                /* Discard the records this pass just created. Re-stamping the
+                   same attributes counts as a mutation, so without this the
+                   observer re-queues itself forever and the page never settles —
+                   which showed up as the composer sliding up and down. */
+                try { observer.takeRecords(); } catch (e) { /* gone */ }
+              }
+            });
           };
-          const observer = new MutationObserver(schedule);
+          const ignoreTarget = function (target) {
+            const el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+            if (!el || !el.closest) return false;
+            if (isOwnUiElement(el)) return true;
+            if (isForeignPluginSurface(el) || isMarketSurface(el)) return true;
+            if (isSettingsSurface(el)) return true;
+            if (el.closest('[data-conversation-scroll], [data-conversation-content]') &&
+                !el.closest('[data-chat-running], [data-composer-card], [data-composer-seat]')) return true;
+            return false;
+          };
+          const observer = new MutationObserver(function (records) {
+            for (const record of records) {
+              if (!ignoreTarget(record.target)) {
+                schedule();
+                return;
+              }
+            }
+          });
           observer.observe(document.body, {
             childList: true,
             subtree: true,
@@ -8853,6 +9050,7 @@ window.__ModuleLoader__.load({
 
           return function () {
             observer.disconnect();
+            if (rafId) window.cancelAnimationFrame(rafId);
             document.removeEventListener('pointerover', onOver);
             document.removeEventListener('pointerout', onOut);
             window.removeEventListener('resize', onResize);
@@ -8929,16 +9127,19 @@ window.__ModuleLoader__.load({
         const gateObserver = new MutationObserver(function () {
           syncGate();
         });
+        /* The splash roots/veils are direct children of html or body. Observe
+           only those child lists plus the html class, never the whole app
+           subtree: streaming text used to wake this gate for every token. */
         gateObserver.observe(document.documentElement, {
           childList: true,
-          subtree: true,
           attributes: true,
           attributeFilter: ['class'],
         });
+        gateObserver.observe(document.body, { childList: true });
 
         /* 3. A light poll as the backstop for a splash that changes nothing we
               observe (defensive; the two signals above cover the real cases). */
-        const gateTimer = window.setInterval(syncGate, 400);
+        const gateTimer = window.setInterval(syncGate, 1500);
 
         ctx.effect(function () {
           return function () {
@@ -9028,7 +9229,15 @@ window.__ModuleLoader__.load({
             if (bootTimer) window.clearTimeout(bootTimer);
           };
         };
-        try { ctx.effect(startDiagSampler); } catch (e) { /* diagnostics only */ }
+        /* Diagnostics are opt-in now. The old always-on sampler serialized a
+           DOM snapshot and POSTed it every 5s for the whole session, growing
+           ~/.dsh/cyber-red-ui-diag.ndjson without bound. Enable explicitly
+           with localStorage.setItem('cyber-red-ui-diag', '1') when needed. */
+        let diagEnabled = false;
+        try { diagEnabled = window.localStorage.getItem('cyber-red-ui-diag') === '1'; } catch (e) { /* unavailable */ }
+        if (diagEnabled) {
+          try { ctx.effect(startDiagSampler); } catch (e) { /* diagnostics only */ }
+        }
       },
     };
   },
