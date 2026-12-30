@@ -14,15 +14,16 @@ Static conversation wallpapers include First Contact, Lock No. 1, and The Sun Ri
 
 ## 安装
 
-这个插件带 197 MB 媒体资源，安装包约 200 MB。直接把下面整段提示词交给 AI，
-它会替你完成探测、下载、校验和安装；也可以照着里面的步骤自己做。
+当前版本为 **1.3.1**：媒体资源约 **154 MiB**，安装包约 **157 MiB**。下面的安装指引会从
+GitHub 的 `releases/latest` 动态读取最新版本号、安装包文件名和 SHA256，不会固定在旧版本。
+直接把整段提示词交给 AI，它会替你完成探测、下载、校验和安装；也可以照着步骤自己做。
 
 ```text
 帮我把 DSH 的长征机主题插件 dsh-cyber-red-ui 装到我本机。
 
 ## 背景
 这是一个 DSH 客户端插件，装在 DSH 的 profile 里，不是 npm 全局包。
-它带 197 MB 媒体资源（壁纸/音乐），所以安装包约 200 MB，下载可能较慢。
+它带约 154 MiB 媒体资源（壁纸/视频/音乐），所以安装包约 157 MiB，下载可能较慢。
 
 ## 第一步：先探测环境，别急着装
 1. 找到 DSH 的 profile 目录：
@@ -36,45 +37,47 @@ Static conversation wallpapers include First Contact, Lock No. 1, and The Sun Ri
 
 做完这一步先停下来，把探测结果给我看，等我确认后再继续。
 
-## 第二步：下载安装包
-推荐用镜像下载（GitHub 直连在大陆可能只有 0.04 MB/s，200 MB 要一个多小时；
-用镜像实测 132 秒完成）。
+## 第二步：解析最新 Release 并下载安装包
+不要写死版本号、文件名或哈希。始终先请求 GitHub 的最新 Release：
+https://api.github.com/repos/huzhengcai471-crypto/cyber-red-ui/releases/latest
 
-镜像地址（在原始 URL 前拼接）：
-https://ghfast.top/https://github.com/huzhengcai471-crypto/cyber-red-ui/releases/download/v1.2.0/dsh-cyber-red-ui-1.2.0.tgz
+从返回的 JSON 读取：
+- tag_name：最新版本（当前为 v1.3.1）
+- assets[] 中唯一的 dsh-cyber-red-ui-*.tgz 资产（当前为 dsh-cyber-red-ui-1.3.1.tgz）
+- 该资产的 browser_download_url、size 和 digest（形如 sha256:<64 位十六进制>）
 
-备选镜像：
-https://gh-proxy.com/https://github.com/huzhengcai471-crypto/cyber-red-ui/releases/download/v1.2.0/dsh-cyber-red-ui-1.2.0.tgz
+当前安装包约 157 MiB（164.5 MB 十进制），共 48 个文件。
+下载时使用 API 返回的 browser_download_url；大陆网络可加镜像前缀：
+https://ghfast.top/<browser_download_url>
+备选镜像前缀：
+https://gh-proxy.com/<browser_download_url>
 
-下载命令示例（Windows）：
-curl.exe -L --max-time 900 -o dsh-cyber-red-ui-1.2.0.tgz "上面的镜像URL"
+下载命令示例（Windows，把 <browser_download_url> 换成 API 返回的完整地址，
+把 <file> 换成资产的 name）：
+curl.exe -L --max-time 900 -o "<file>" "https://ghfast.top/<browser_download_url>"
 
 ## 第三步：校验文件（必做）
-下载完必须校验，确认文件没被镜像篡改或传输损坏。
+下载后必须校验。正确哈希只取自上一步 latest API 返回的该资产 digest，
+不要使用文档或镜像提供的固定哈希，也不要把镜像地址当成校验来源。
 
-正确的 SHA256 是：
-18ab6466b852e97f9fae029d24b9f12dca51c52ee889298c56cfe0d487679c84
+Windows 校验示例：
+$rel = Invoke-RestMethod "https://api.github.com/repos/huzhengcai471-crypto/cyber-red-ui/releases/latest"
+$asset = $rel.assets | Where-Object { $_.name -like "dsh-cyber-red-ui-*.tgz" } | Select-Object -First 1
+$expected = ($asset.digest -replace "^sha256:", "").ToUpper()
+$actual = (Get-FileHash $asset.name -Algorithm SHA256).Hash
+"expected=$expected"; "actual=$actual"
+if ($actual -ne $expected) { Write-Error "SHA256 mismatch - do not install" }
 
-Windows 校验：
-Get-FileHash dsh-cyber-red-ui-1.2.0.tgz -Algorithm SHA256
-
-macOS/Linux 校验：
-shasum -a 256 dsh-cyber-red-ui-1.2.0.tgz
-
-如果哈希不匹配，不要安装，换镜像重下或改用直连。
-
-校验通过后再确认一下这个哈希本身是不是真的：
-https://api.github.com/repos/huzhengcai471-crypto/cyber-red-ui/releases/tags/v1.2.0
-看返回里 assets[0].digest 字段是否等于上面的值。
-（这一步是防止镜像连同文件一起替换哈希，务必走 api.github.com 而不是镜像。）
+macOS/Linux 用 `shasum -a 256 <file>` 计算哈希，再与 latest API 返回的 digest
+去掉 `sha256:` 前缀后比较。如果哈希不匹配，不要安装，换镜像重下或改用直连。
 
 ## 第四步：安装
 用 DSH 自带的插件命令，把路径换成你实际下载的位置：
 
 dsh plugin --profile <profile名> add file:<下载文件的绝对路径>
 
-例如：
-dsh plugin --profile desktop add file:C:/Users/me/Downloads/dsh-cyber-red-ui-1.2.0.tgz
+例如（当前最新资产名；实际请用 latest API 返回的 name）：
+dsh plugin --profile desktop add file:C:/Users/me/Downloads/dsh-cyber-red-ui-1.3.1.tgz
 
 如果 dsh 命令提示 profile 被桌面端独占管理、拒绝执行，
 改成手动方式（往下看「手动安装」）。
@@ -108,7 +111,7 @@ dsh plugin --profile desktop add file:C:/Users/me/Downloads/dsh-cyber-red-ui-1.2
 
 2. 把 tgz 改成 zip 后缀解压（tgz 就是 gzip 的 tar）：
    或者直接用 tar 命令：
-   tar -xzf dsh-cyber-red-ui-1.2.0.tgz
+   tar -xzf dsh-cyber-red-ui-1.3.1.tgz
 
 3. 解压后会有个 package 目录，把里面的内容整个复制到：
    <profile目录>\node_modules\dsh-cyber-red-ui\
@@ -128,16 +131,16 @@ dsh plugin --profile desktop add file:C:/Users/me/Downloads/dsh-cyber-red-ui-1.2
 1. 界面按 Ctrl+Shift+R 强制刷新一次（浏览器缓存可能还拿着旧的 bundle）
 2. 确认 profile 的 package.json 里 bundles 确实有 "dsh-cyber-red-ui"
 3. 检查 <profile目录>\node_modules\dsh-cyber-red-ui\ 是否存在，
-   且 client.js 大小约 8.2 MB（如果只有几百字节，那是指针文件，说明下载到了
+   且 client.js 大小约 8.3 MB（如果只有几百字节，那是指针文件，说明下载到了
    GitHub 仓库源码而不是 Release 安装包，需要删掉重下 Release 的 tgz）
 4. 看 DSH 启动日志里有没有 dsh-cyber-red-ui 相关的报错
-5. 确认 DSH 版本是 0.2.x（太旧可能不兼容）
+5. 确认 DSH 版本与当前验证环境一致（0.4.0-rc.2）；旧版本可能不兼容
 
 ---
 
 ## 已知问题
 
-- 这个包很大（200 MB），主要是 197 MB 媒体资源。安装慢是正常的，不是卡死。
+- 安装包约 157 MiB，其中媒体资源约 154 MiB。安装慢是正常的，不是卡死。
 - 别用 dsh plugin add github:... 直接从仓库装。仓库里的媒体文件用 Git LFS 存储，
   没装 git-lfs 会拿到指针文本，插件装上了但壁纸和音乐都不响。
   一定要用 Release 里的 tgz。
@@ -155,8 +158,8 @@ dsh plugin --profile desktop add file:C:/Users/me/Downloads/dsh-cyber-red-ui-1.2
 
 上面的提示词本身就是完整的手动流程，照着做即可。关键是三点：
 
-1. **用镜像下载**，直连会非常慢
-2. **校验 SHA256**，且校验值要从 `api.github.com` 取，不要从镜像取
+1. **先读取 latest Release API**，用返回的版本、资产名和下载地址
+2. **用镜像加速下载**，并校验 SHA256；校验值只取 `api.github.com` 返回的 `digest`
 3. **只装 Release 里的 tgz**，不要从仓库源码安装（媒体是 LFS 指针）
 
 `dsh plugin add` 若提示 profile 被桌面端独占管理而拒绝执行，
@@ -198,9 +201,10 @@ git lfs install
 git lfs pull
 ```
 
-**Installing the plugin does not require cloning the repo.** The release
-tarball `dsh-cyber-red-ui-1.2.0.tgz` already contains the real media and is the
-recommended install path (see above). Clone only when you want to develop.
+**Installing the plugin does not require cloning the repo.** The latest release
+tarball (`dsh-cyber-red-ui-1.3.1.tgz` at the time of writing; resolve the
+current one from the `releases/latest` API) already contains the real media and
+is the recommended install path (see above). Clone only when you want to develop.
 
 ---
 
@@ -208,9 +212,9 @@ recommended install path (see above). Clone only when you want to develop.
 
 | 功能 | 说明 |
 |---|---|
-| **主题令牌** | 黑底 + 正红霓虹，覆盖文字、边框、背景与状态色 |
-| **扫描线 / 暗角** | 全窗口装饰层，纯 CSS 绘制，不拦截点击 |
-| **实验状态栏** | 右侧可收起面板：系统监控、世界状态、代码滚动、指标矩阵 |
+| **主题样式** | 黑底 + 霓虹强调色，只作用于官方 DSH 核心界面与插件自身 UI |
+| **扫描线 / 暗角** | 核心会话页装饰层，纯 CSS 绘制，不拦截点击 |
+| **实验状态栏** | 右侧可收起面板：系统监控、世界状态、模拟日志与任务进度、指标矩阵 |
 | **动态视频壁纸** | 8 段内置视频背景，支持 Range 流式播放 |
 | **静态壁纸** | 多张内置图片背景，包含「第一次接触」「一号船闸」 |
 | **音乐播放器** | 15 首内置曲目 |
@@ -227,7 +231,8 @@ recommended install path (see above). Clone only when you want to develop.
 
 ## 兼容性
 
-- DSH `0.2.x`
+- DSH `0.4.0-rc.2`（当前验证版本）
+- `@deepseek-ai/cordis` `>=4.0.0-rc <5`
 - Node `^22.15.0 || >=24.0.0`
 - 平台：`web`（桌面端与浏览器端通用）
 - 需要 `@deepseek-ai/dsh-client-ui-conversation`（DSH 自带）
@@ -244,7 +249,7 @@ cyber-red-ui/
 ├─ package.json
 ├─ icon.svg
 ├─ locale/{en,zh}.json
-└─ assets/             # 视频、音频、头像（约 197 MB）
+└─ assets/             # 视频、音频、头像、字体（约 154 MiB）
 ```
 
 `assets/` 全部随包分发，**不依赖任何本地文件或网络资源**。
@@ -253,7 +258,7 @@ cyber-red-ui/
 
 ## 体积说明
 
-媒体资源约 197 MB（视频、FLAC 与 MP3 音频），这是包体较大的唯一原因。安装时间主要花在下载上。
+媒体资源约 154 MiB（视频、音频、头像与字体），安装包约 157 MiB。安装时间主要花在下载上。
 
 宿主侧采用**惰性加载**：进程启动时不读任何媒体文件，只有真正请求某个壁纸/音轨时才打开文件流，
 因此这些素材不会常驻内存。
@@ -263,7 +268,7 @@ cyber-red-ui/
 ## 已知限制
 
 - 设置页里「启动动画」「插件市场」等**其他插件**的页面不再被本插件改色（已刻意隔离）。
-- 仿宋字体使用系统自带 `simfang.ttf`；系统缺失时回退到宋体。
+- 品牌字样与右栏标语使用安装包内置的草檀斋毛泽东字体（`assets/maozedong.ttf`）。
 
 ---
 
